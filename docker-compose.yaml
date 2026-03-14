@@ -1,0 +1,63 @@
+services:
+  # 1. Spring Boot App
+  api-server:
+    image: eclipse-temurin:21-jre
+    container_name: api-server
+    volumes:
+      - ./api-server/build/libs/api-server-0.0.1-SNAPSHOT.jar:/app.jar
+      - ./otel/opentelemetry-javaagent.jar:/otel-agent.jar
+      - ./simple-jdbc-agent/build/libs/simple-jdbc-agent-1.0-SNAPSHOT-all.jar:/custom-agent.jar
+    ports:
+      - "8080:8080"
+    environment:
+      - OTEL_SERVICE_NAME=my-spring-app
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+      # --- [공통 설정] 중요: OTel JDBC 파라미터 캡처 활성화 ---
+      - OTEL_INSTRUMENTATION_JDBC_EXPERIMENTAL_CAPTURE_QUERY_PARAMETERS=true
+      
+      # --- [동시 사용 참고] -------------------------------------
+      # 두 에이전트(-javaagent:x -javaagent:y)를 이어서 적어 동시에 쓸 수도 있지만, 
+      # 같은 바이트코드(PreparedStatement)를 두고 서로 조작을 다투게 되므로 
+      # 실습 시에는 충돌 방지를 위해 아래 두 개 중 하나씩만 켜는 것을 권장합니다.
+      # -------------------------------------------------------------
+      
+      # --- [실습 A] 실제 OTel 공식 에이전트 (현재 주석 처리) ---
+      # - JAVA_TOOL_OPTIONS=-javaagent:/otel-agent.jar
+      
+      # --- [실습 B] 우리가 만든 커스텀 에이전트 (현재 활성화) ---
+      - JAVA_TOOL_OPTIONS=-javaagent:/custom-agent.jar
+    command: java -jar /app.jar
+    depends_on:
+      - otel-collector
+
+  # 2. OTel Collector (Contrib 버전 필수)
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: otel-collector
+    volumes:
+      - ./otel/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
+  # 3. Tempo (Trace 저장소)
+  tempo:
+    image: grafana/tempo:2.3.0
+    container_name: tempo
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./otel/tempo-config.yaml:/etc/tempo.yaml
+    ports:
+      - "3200:3200"
+
+  # 4. Grafana (시각화)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+      - GF_FEATURE_TOGGLES_ENABLE=traceToLogs
