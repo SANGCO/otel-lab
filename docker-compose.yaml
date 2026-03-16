@@ -22,10 +22,10 @@ services:
       # -------------------------------------------------------------
       
       # --- [실습 A] 실제 OTel 공식 에이전트 (현재 주석 처리) ---
-      # - JAVA_TOOL_OPTIONS=-javaagent:/otel-agent.jar
+      - JAVA_TOOL_OPTIONS=-javaagent:/otel-agent.jar
       
       # --- [실습 B] 우리가 만든 커스텀 에이전트 (현재 활성화) ---
-      - JAVA_TOOL_OPTIONS=-javaagent:/custom-agent.jar
+#      - JAVA_TOOL_OPTIONS=-javaagent:/custom-agent.jar
     command: java -jar /app.jar
     depends_on:
       - otel-collector

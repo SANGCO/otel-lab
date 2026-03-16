@@ -95,7 +95,7 @@ curl -v "http://localhost:8080/api/customers?phone=010-1234-5678&name=Alice"
 
 **2. 컨테이너 재시작 및 API 호출**
 ```bash
-docker-compose restart api-server
+docker-compose up -d --force-recreate api-server
 
 # 잠시 후 서버가 켜지면 API 다시 호출
 curl -v "http://localhost:8080/api/customers?phone=010-4321-8765&name=Charlie"
